@@ -1,0 +1,132 @@
+# One Smart Location and scanning: project status
+
+**As of 2026-10-10.** GCP project `{{GCP_PROJECT_ID}}` ("{{GCP_PROJECT_NAME}}"), region `us-central1`, owner {{OWNER_EMAIL}}.
+
+**Status: phase 1 is live and verified end to end.** Presence alerts and Meraki-style statistics run for two sites. Next steps are the Looker Studio report and phase 2 (alerts to a phone channel).
+
+**Change 2026-10-09:** the Quinta JoTe wireless network was switched from Scanning API **v2 to v3** so that phones that never connect (randomized MACs) are reported. ONC HQ stays on v2 until Quinta JoTe is verified. See section 5b.
+
+---
+
+## 1. What it does
+
+| Capability | Status |
+|---|---|
+| Meraki Scanning API → GCP ingestion (secret-validated) | Live since before 2026-09; hardened 2026-10-01 |
+| Alerts: watchlist MAC **detected** / **no longer detected** (10 min) per site | Live 2026-10-08, verified |
+| Alerts: hourly **unknown-device summary** per site (counts only) | Live 2026-10-08, verified |
+| Statistics in BigQuery: visitors, passersby, capture rate, dwell, hourly, loyalty (Meraki rules) | Live 2026-10-08 |
+| Loyalty with full 30-day look-back across the whole 400-day window | Live 2026-10-08 |
+| Looker Studio report, one page per site | Guide written (LOOKER-STUDIO-LAYOUT.md); build in progress |
+| Alerts to phone (Telegram / email / WhatsApp / n8n) | Phase 2, channel not chosen yet |
+| Scanning API v3 at Quinta JoTe (randomized / unconnected phones reported) | Live 2026-10-09, verified; first randomized sighting pending |
+| `tools/device_profile.py`: who is in range now, client identity (Meraki API), 30-day behaviour per device | Added 2026-10-09 |
+
+## 2. Sites (AP/device MAC → site)
+
+| Site | Devices |
+|---|---|
+| **ONC HQ** | Rancho AP `{{MAC_AP_RANCHO}}`, Aparta AP `{{MAC_AP_APARTA}}`, ONCHQ FW `{{MAC_FW_ONCHQ}}` |
+| **Quinta JoTe** | Quinta JoTe FW `{{MAC_FW_QUINTAJOTE}}`, AP Pool JoTe `{{MAC_AP_POOL_JOTE}}` |
+
+Scanning API version per Meraki network: **ONC HQ v2**; **QUINTA JOTE - wireless v3** (since 2026-10-09, same Post URL and secret, radio type WiFi); **QUINTA JOTE - appliance** (Quinta JoTe FW `{{MAC_FW_QUINTAJOTE}}`): Location and scanning **deactivated** (confirmed 2026-10-09) because the FW is not serving Wi-Fi for now, so all Quinta JoTe sightings come from AP Pool JoTe. If Wi-Fi is enabled on the FW later, turn scanning on there with the same Post URL and secret, on **v3**.
+
+These are configured with the `SITES` environment variable. Adding a site means adding its MACs and redeploying; no code changes are needed.
+
+## 3. Architecture (as deployed)
+
+```
+Meraki Scanning API (ONC HQ v2 · Quinta JoTe v3 since 2026-10-09; 5 devices, 2 sites)
+   │ POST, shared secret (Secret Manager: meraki-scanning-secret)
+   ▼
+meraki_to_pubsub (Cloud Function)  — validates secret, strips it, logs counts only
+   ▼
+Pub/Sub topic scanning-api-post
+   ├─► pubsub_to_firestore → Firestore MerakiObservation (1 doc, latest post only; legacy)
+   └─► osl-process-observations
+          ├─ watchlist MAC → Firestore presence/{site}_{mac} → Pub/Sub presence-events
+          └─ every sighting (hashed MAC) → BigQuery location.sightings
+Scheduler: osl-sweep (every min) → "no longer detected"
+           osl-unknown-summary (hourly) → unknown-device counts
+           osl-daily-rollup (hourly :10) → BigQuery location.visitor_days
+presence-events → osl-deliver-webhook (signed HMAC) → osl-alert-sink → Firestore alerts/ + log "[ALERT] …"
+BigQuery views v_sessions / v_daily / v_hourly / v_loyalty → Looker Studio
+```
+
+## 4. Data retention (target: always under the free tiers)
+
+| Data | Where | Kept |
+|---|---|---|
+| Sightings (hashed MAC, signal, time, site, AP) | BigQuery `location.sightings` | 400 days |
+| Visitor days (feeds loyalty) | BigQuery `location.visitor_days` | 430 days |
+| Graph figures | BigQuery views (computed, not stored) | n/a |
+| MAC alert history | Firestore `alerts/` (TTL on `expireAt`) | 400 days |
+| `[ALERT]` log lines | Cloud Logging | 30 days |
+
+The longest range Looker Studio can show is **400 days**. Loyalty's `history_complete` flag becomes true from **2026-11-05**.
+
+Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 sightings a day (night hours) → about **1.1 GB per 400 days**. That's well under the free 10 GB. Re-check after a full week; daytime volume will be higher.
+
+## 5. Security and privacy
+
+- **Secret rotation, done 2026-10-01:** the Meraki secret was rotated from 8 to 32 characters, set on all Meraki networks, and the old one removed.
+- **Secret no longer leaks:** it no longer reaches Pub/Sub, Firestore or the logs.
+- **MAC addresses:** BigQuery stores only HMAC-SHA256-hashed MACs (salt in Secret Manager). Raw MACs exist only for watchlisted devices whose owners consented.
+- **Alerts:** signed with HMAC and checked by the receiving function.
+- **Watchlist:** needs a fixed MAC (private Wi-Fi address off). The first device is "Jorge phone".
+
+## 5b. Scanning API v2 vs v3 (finding 2026-10-09)
+
+- Two phones stayed at Quinta JoTe for 4+ hours without connecting to the Wi-Fi and left **no record at all**. In 7 days, `location.sightings` held **zero** randomized MACs at either site (ONC HQ 108 devices, Quinta JoTe 4, all non-randomized). Our pipeline does not drop them.
+- Cause, per Meraki's MAC randomization doc: randomized MACs are **excluded from Scanning API v2 output** and from Dashboard Location Analytics. **v3 includes them** (coordinates still need 3 APs; presence and RSSI work with 1–2).
+- Android keeps a persistent randomized MAC per connected network; iOS 18 "Fixed" likewise. A phone that never connects still probes with frequently changing random MACs, so on v3 a long stay appears as several short anonymous entries, not one visitor.
+- The 4 devices at Quinta JoTe on v2 are Wyze cameras (connected 24/7). They currently count as "visitors" and inflate that site's statistics.
+- No code change was needed: `core.parse_payload()` already parses v3 (`latestRecord.nearestApMac` maps to the site). Visitor/passerby views and the hourly unknown summary still exclude randomized MACs on purpose (Meraki rules); randomized rows are stored hashed like all others.
+- Rollback: set the Quinta JoTe Post URL back to V2 in Dashboard (one click).
+
+## 6. Verification log
+
+| When (UTC) | Check | Result |
+|---|---|---|
+| 2026-10-01 05:05 | Receiver hardened, all POSTs 200, no secret in Pub/Sub | ✔ |
+| 2026-10-01 05:29 | All Meraki networks on new secret, only 200s | ✔ |
+| 2026-10-08 03:44 | Phase 1 deployed (5 functions, BigQuery, scheduler) | ✔ |
+| 2026-10-08 03:50 | Sightings flowing for both sites, no errors | ✔ |
+| 2026-10-08 03:59 | `DETECTED Jorge phone at ONC HQ` | ✔ |
+| 2026-10-08 04:00 | Hourly summaries (ONC HQ 30, Quinta JoTe 4) | ✔ |
+| 2026-10-08 04:21 | `LEFT Jorge phone from ONC HQ after 10.5 min` | ✔ |
+| 2026-10-08 07:53 | Loyalty rollup + alert TTL deployed; visitor_days filled | ✔ |
+| 2026-10-08 08:08 | 4,972 sightings in 4.5 h; storage on track | ✔ |
+| 2026-10-09 ~23:30 | v2 audit: 0 randomized MACs in 7 days at both sites; Quinta JoTe = 4 Wyze cameras only | ✔ (finding) |
+| 2026-10-09 ~18:05 | Quinta JoTe wireless switched to Scanning API v3 | ✔ |
+| 2026-10-09 18:30 | v3 confirmed: rows with no signal (v2 marker) was 100% every hour before, 16 of 60 in the 18:00 hour (the minutes before the switch); receiver 164/164 POSTs = 200 | ✔ |
+| 2026-10-09 | QUINTA JOTE - appliance (FW): Location and scanning confirmed deactivated (no Wi-Fi on the FW) | ✔ (noted) |
+| 2026-10-10 00:22 | Quinta JoTe on Scanning API v3: 184 sightings/h, all matched to the site; ONC HQ (v2) 1,091/h | ✔ |
+| pending | First `randomized=true` row at Quinta JoTe (needs an unconnected phone near the Pool AP) | ⏳ re-check within 24 h |
+
+## 7. Open items and next steps
+
+1. **v3 at Quinta JoTe (format verified 2026-10-09):** still to confirm the first `randomized=true` row; check with the hourly `rssi_dbm IS NULL` / `randomized` query or `python3 device_profile.py now --site "Quinta JoTe" --minutes 15` shows `randomized=true` rows; receiver request logs show only 200s (`gcloud logging read 'httpRequest.requestMethod="POST" AND resource.labels.service_name="meraki-to-pubsub"'`). Note: the receiver's `logging.info` "version=" line is not emitted (root logger at WARNING); fix with `logging.getLogger().setLevel(logging.INFO)` at next redeploy. Re-check storage after 24 h. If good, switch ONC HQ to v3.
+2. Add an own-equipment exclusion list (Wyze cameras, APs) so they don't count as visitors, and a "nearby unconnected devices per hour" view (anonymous count of randomized MACs).
+3. Build the Looker Studio report, one page per site (LOOKER-STUDIO-LAYOUT.md).
+4. Phase 2: choose a phone alert channel (Telegram, email, WhatsApp or n8n). It plugs into `presence-events` with no changes to detection.
+5. Add more watchlist devices, with their owners' consent.
+6. Re-check storage after one week (`bq show` command in README).
+7. Later:
+   - Scanning API v3 plus a 3rd AP per site, for positions and heatmaps.
+   - Customer onboarding through the Meraki API (OAuth).
+   - A web app for external users.
+   - Retire or fix the legacy `pubsub_to_firestore` writer.
+8. The public GitHub repo for this project is still pending. It must use fabricated sample data end to end, never real bystander MACs or locations.
+
+## 8. Where things are
+
+| Item | Location |
+|---|---|
+| Code, deploy script, tests | `onesmart-location/` in the "Location and scanning" folder; bundle `onesmart-location-deploy.tgz` |
+| How it works, retention, commands | `onesmart-location/README.md` (project: `claude/phase1-presence-alerts-analytics.md`) |
+| Findings and change log | `onesmart-location/FINDINGS-2026-10-01.md` (project: `claude/gcp-findings-2026-10-01.md`) |
+| Looker Studio guide | `onesmart-location/LOOKER-STUDIO-LAYOUT.md` (project: `claude/looker-studio-layout.md`) |
+| Status deck | Artifact "One Smart Location — Status & Roadmap" |
+| Hardened receiver code | `onesmart-location/receiver/` |
+| Device identity + behaviour tool (read-only, runs in Cloud Shell) | `onesmart-location/tools/device_profile.py` |
