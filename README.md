@@ -13,23 +13,34 @@ the GCP free tiers.
 ## Status
 
 Phase 1 has been live and verified since 2026-10-08 for two sites (ONC HQ and Quinta JoTe).
-See [`docs/project-status.md`](docs/project-status.md), which is the source of truth.
+See [`src/PROJECT-STATUS.md`](src/PROJECT-STATUS.md), which is the source of truth.
 
 ## Layout
 
+`src/` is the deployable code folder (`onesmart-location/`), kept with its own file names so it can
+be bundled and deployed as-is.
+
 | Path | What it is |
 |---|---|
-| `docs/project-status.md` | Current status, architecture, retention, verification log, open items |
-| `docs/phase1-presence-alerts-analytics.md` | How phase 1 works (functions, schemas, commands) |
-| `docs/looker-studio-layout.md` | Looker Studio report guide (one page per site) |
-| `docs/gcp-findings-2026-10-01.md` | Audit findings and hardening (secret rotation, leak fixes) |
+| `src/PROJECT-STATUS.md` | Current status, architecture, retention, verification log, open items |
+| `src/README.md` | How phase 1 works: functions, schemas, commands (the project's `phase1-presence-alerts-analytics.md`) |
+| `src/LOOKER-STUDIO-LAYOUT.md` | Looker Studio report guide (one page per site) |
+| `src/FINDINGS-2026-10-01.md` | Audit findings, hardening, and the v3 switch at Quinta JoTe |
+| `src/receiver/` | Hardened `meraki_to_pubsub` receiver |
+| `src/functions/` | `osl-*` Cloud Functions (`core.py` parses v2 and v3) |
+| `src/bigquery/` | Table schemas and views (`v_sessions`, `v_daily`, `v_hourly`, `v_loyalty`) |
+| `src/deploy/deploy.sh` | Deploy script (run in Cloud Shell) |
+| `src/tests/` | Unit tests for `core.py` |
+| `src/tools/` | `device_profile.py`, `watchlist.py`, `meraki_location_audit.py`, `gcp_discovery.sh`, `firestore_strip_secret.py` |
 | `docs/meraki-api-task-resolution.md` | Meraki Dashboard API notes |
 | `docs/homelab-handoff.md` | What the ONC HQ Lab hub knew at the split (2026-09-09) |
-| `docs/cross-project-update.md` | Facts this section published back to the hub (2026-10-08) |
-| `tools/meraki_location_audit.py` | Read-only Meraki location/scanning audit |
-| `src/` | Deployed code (`onesmart-location/`), still to be imported, see `src/README.md` |
+| `docs/cross-project-update.md` | Facts this section published back to the hub (`CROSS-PROJECT-UPDATE.md` locally) |
 | `claude/` | Instructions for the Claude Project tied to this section |
 | `CHANGELOG.md` | Every change to this section |
+
+**Deploying from this repo:** the `SITES` MAC list in `src/deploy/deploy.sh` is tokenized. From the hub,
+run `python3 tools/sanitize.py reveal sections/location-scanning/src /tmp/osl-deploy` and deploy that
+copy. Never commit the revealed copy.
 
 ## Interface with the hub
 

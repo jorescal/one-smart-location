@@ -1,0 +1,28 @@
+[
+  {
+    "name": "site",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "mac_hash",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "local_date",
+    "type": "DATE",
+    "mode": "REQUIRED",
+    "description": "Visit day, America/Costa_Rica"
+  },
+  {
+    "name": "visits",
+    "type": "INTEGER",
+    "description": "Visit sessions that day"
+  },
+  {
+    "name": "dwell_minutes",
+    "type": "FLOAT",
+    "description": "Total visit minutes that day"
+  }
+]

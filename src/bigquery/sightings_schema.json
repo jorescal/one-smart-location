@@ -1,0 +1,67 @@
+[
+  {
+    "name": "time",
+    "type": "TIMESTAMP",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "site",
+    "type": "STRING",
+    "description": "Site name from the AP->site mapping (SITES)"
+  },
+  {
+    "name": "network_id",
+    "type": "STRING"
+  },
+  {
+    "name": "mac_hash",
+    "type": "STRING",
+    "mode": "REQUIRED",
+    "description": "HMAC-SHA256(MAC_SALT, mac) truncated; raw MACs are never stored here"
+  },
+  {
+    "name": "randomized",
+    "type": "BOOLEAN",
+    "description": "Locally administered (private) MAC"
+  },
+  {
+    "name": "watchlist",
+    "type": "BOOLEAN"
+  },
+  {
+    "name": "radio",
+    "type": "STRING"
+  },
+  {
+    "name": "rssi_dbm",
+    "type": "FLOAT"
+  },
+  {
+    "name": "nearest_ap_mac",
+    "type": "STRING"
+  },
+  {
+    "name": "lat",
+    "type": "FLOAT"
+  },
+  {
+    "name": "lng",
+    "type": "FLOAT"
+  },
+  {
+    "name": "floor_plan_id",
+    "type": "STRING"
+  },
+  {
+    "name": "ssid",
+    "type": "STRING"
+  },
+  {
+    "name": "manufacturer",
+    "type": "STRING"
+  },
+  {
+    "name": "os",
+    "type": "STRING"
+  }
+]

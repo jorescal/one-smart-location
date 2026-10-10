@@ -82,7 +82,7 @@ def main():
             note = "" if len(aps) >= 3 else "  <-- v3 needs >= 3 APs for lat/lng/x/y"
             print(f"   access points     : {len(aps)}{note}")
 
-            for d in aps:  # use these MACs for SITE_AP_MACS (e.g. only the Rancho AP)
+            for d in aps:  # use these MACs in SITES (AP MAC -> site name)
                 print(f"     AP  {d.get('name') or '(no name)':20} mac={d.get('mac')}  model={d.get('model')}  tags={d.get('tags') or []}")
 
             fps = get(f"/networks/{nid}/floorPlans") or []
