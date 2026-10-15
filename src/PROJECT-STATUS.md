@@ -117,7 +117,8 @@ Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 si
    - Customer onboarding through the Meraki API (OAuth).
    - A web app for external users.
    - Retire or fix the legacy `pubsub_to_firestore` writer.
-8. The public GitHub repo for this project is still pending. It must use fabricated sample data end to end, never real bystander MACs or locations.
+8. **Planned (approved 2026-10-14, from the hub): Splunk lab consumer.** Add a Pub/Sub **pull** subscription `osl-splunk-lab` on `scanning-api-post` plus a subscriber-only service account. A puller container on the lab's Splunk VM pulls (outbound only), replaces `clientMac` with HMAC-SHA256 using its own key `osl-splunk-salt` (not `osl-mac-salt`), drops `ipv4`, `ipv6` and `userId`, and posts to Splunk HEC inside the VM. No n8n, nothing exposed to the Internet. Additive: no change to existing functions or subscriptions. Before building: confirm the project allows SA key creation and check daily volume against Splunk's 500 MB/day trial limit. Target: about a week after 2026-10-14.
+9. The public GitHub repo for this project is still pending. It must use fabricated sample data end to end, never real bystander MACs or locations.
 
 ## 8. Where things are
 

@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-10-14 [hub] Planned lab consumer: Splunk via a new pull subscription `osl-splunk-lab` on `scanning-api-post` and a puller on the lab's Splunk VM (MACs re-hashed with a separate key `osl-splunk-salt`; `ipv4`/`ipv6`/`userId` dropped; no n8n). Added as open item 8 in `src/PROJECT-STATUS.md`. Hub contract: `docs/integrations/location-scanning.md`. Nothing built yet.
 - 2026-10-10 [import] Imported all 8 knowledge files from the Claude Project
   "One Smart Location and scanning" (export 2026-10-10). Identifying values tokenized.
   Code (`onesmart-location/`) is not yet imported; see `src/README.md`.
