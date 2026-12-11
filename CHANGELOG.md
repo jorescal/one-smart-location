@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-10 [section] L3 interim check: warm-instance slow responses gone; remaining Meraki-reported errors are cold starts or upstream of the container (ONC HQ 5, mostly right after the deploy; QUINTA JOTE 1). Final check after 2026-12-11 20:35 (CR). See item 10 in `src/PROJECT-STATUS.md`.
 - 2026-12-09 [section] Hub requests L1–L4 (details: open items 10–12 in `src/PROJECT-STATUS.md`).
   L2 done: combined network names ("ONC HQ", "QUINTA JOTE") in `src/PROJECT-STATUS.md` and `docs/homelab-handoff.md`; no `mac.detected` burst found or expected, because presence is keyed by site + MAC.
   L3 changed: `meraki_to_pubsub` runs with 1 vCPU and concurrency 8; re-check `postErrors` after 48 h.
