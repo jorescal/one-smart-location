@@ -1,10 +1,12 @@
 # One Smart Location and scanning: project status
 
-**As of 2026-10-10.** GCP project `{{GCP_PROJECT_ID}}` ("{{GCP_PROJECT_NAME}}"), region `us-central1`, owner {{OWNER_EMAIL}}.
+**As of 2026-12-10.** GCP project `{{GCP_PROJECT_ID}}` ("{{GCP_PROJECT_NAME}}"), region `us-central1`, owner {{OWNER_EMAIL}}.
 
 **Status: phase 1 is live and verified end to end.** Presence alerts and Meraki-style statistics run for two sites. Next steps are the Looker Studio report and phase 2 (alerts to a phone channel).
 
 **Change 2026-10-09:** the Quinta JoTe wireless network was switched from Scanning API **v2 to v3** so that phones that never connect (randomized MACs) are reported. ONC HQ stays on v2 until Quinta JoTe is verified. See section 5b.
+
+**Change 2026-12-07 (hub interface change):** the Meraki networks were combined, one per site: **ONC HQ** and **QUINTA JOTE**. The network IDs are new; receivers, API versions and the shared secret carried over. Docs use the new names throughout, including for events before that date.
 
 ---
 
@@ -29,14 +31,14 @@
 | **ONC HQ** | Rancho AP `{{MAC_AP_RANCHO}}`, Aparta AP `{{MAC_AP_APARTA}}`, ONCHQ FW `{{MAC_FW_ONCHQ}}` |
 | **Quinta JoTe** | Quinta JoTe FW `{{MAC_FW_QUINTAJOTE}}`, AP Pool JoTe `{{MAC_AP_POOL_JOTE}}` |
 
-Scanning API version per Meraki network: **ONC HQ v2**; **QUINTA JOTE - wireless v3** (since 2026-10-09, same Post URL and secret, radio type WiFi); **QUINTA JOTE - appliance** (Quinta JoTe FW `{{MAC_FW_QUINTAJOTE}}`): Location and scanning **deactivated** (confirmed 2026-10-09) because the FW is not serving Wi-Fi for now, so all Quinta JoTe sightings come from AP Pool JoTe. If Wi-Fi is enabled on the FW later, turn scanning on there with the same Post URL and secret, on **v3**.
+Scanning API version per Meraki network: **ONC HQ v2**; **QUINTA JOTE v3** (since 2026-10-09, same Post URL and secret, radio type WiFi). Scanning on the Quinta JoTe FW (Z3, `{{MAC_FW_QUINTAJOTE}}`) is a setting of that same combined network and is still **off** (confirmed 2026-10-09) because the FW is not serving Wi-Fi for now, so all Quinta JoTe sightings come from AP Pool JoTe. If Wi-Fi is enabled on the FW later, turn scanning on there with the same Post URL and secret, on **v3**.
 
 These are configured with the `SITES` environment variable. Adding a site means adding its MACs and redeploying; no code changes are needed.
 
 ## 3. Architecture (as deployed)
 
 ```
-Meraki Scanning API (ONC HQ v2 · Quinta JoTe v3 since 2026-10-09; 5 devices, 2 sites)
+Meraki Scanning API (networks: ONC HQ v2 · QUINTA JOTE v3 since 2026-10-09; 5 devices, 2 sites)
    │ POST, shared secret (Secret Manager: meraki-scanning-secret)
    ▼
 meraki_to_pubsub (Cloud Function)  — validates secret, strips it, logs counts only
@@ -98,10 +100,15 @@ Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 si
 | 2026-10-08 07:53 | Loyalty rollup + alert TTL deployed; visitor_days filled | ✔ |
 | 2026-10-08 08:08 | 4,972 sightings in 4.5 h; storage on track | ✔ |
 | 2026-10-09 ~23:30 | v2 audit: 0 randomized MACs in 7 days at both sites; Quinta JoTe = 4 Wyze cameras only | ✔ (finding) |
-| 2026-10-09 ~18:05 | Quinta JoTe wireless switched to Scanning API v3 | ✔ |
+| 2026-10-09 ~18:05 | QUINTA JOTE switched to Scanning API v3 | ✔ |
 | 2026-10-09 18:30 | v3 confirmed: rows with no signal (v2 marker) was 100% every hour before, 16 of 60 in the 18:00 hour (the minutes before the switch); receiver 164/164 POSTs = 200 | ✔ |
-| 2026-10-09 | QUINTA JOTE - appliance (FW): Location and scanning confirmed deactivated (no Wi-Fi on the FW) | ✔ (noted) |
+| 2026-10-09 | QUINTA JOTE, FW (Z3) setting: Location and scanning confirmed deactivated (no Wi-Fi on the FW) | ✔ (noted) |
 | 2026-10-10 00:22 | Quinta JoTe on Scanning API v3: 184 sightings/h, all matched to the site; ONC HQ (v2) 1,091/h | ✔ |
+| 2026-12-09 | Network combine of 2026-12-07: no burst of `mac.detected` for "Jorge phone" (alerts 2026-12-06 to 12-09 are ordinary detected/left pairs). Presence state is keyed by site + MAC, not `networkId`, so none is expected | ✔ |
+| 2026-12-09 | Receiver latency, last 48 h: 4 POSTs took 0.8 s or more (0.84, 1.12, 1.14, 2.22 s), none of them at an instance start; the POSTs around the 2.22 s one took 43–180 ms. No warnings or errors logged | ⚠ see open item 10 |
+| 2026-12-09 20:35 (CR) | Receiver revision `meraki-to-pubsub-00004-qt7` live (1 vCPU, concurrency 8); first POSTs all 200 in 58–204 ms | ✔ |
+| 2026-12-10 | Stale n8n receiver removed from ONC HQ; each network now lists only `meraki_to_pubsub` (ONC HQ v2, QUINTA JOTE v3) | ✔ |
+| 2026-12-10 23:57 UTC | `osl-heartbeat` revision `osl-heartbeat-00001` deployed; first reply `ok: true`, ONC HQ 0.7 min, Quinta JoTe 2.7 min | ✔ |
 | pending | First `randomized=true` row at Quinta JoTe (needs an unconnected phone near the Pool AP) | ⏳ re-check within 24 h |
 
 ## 7. Open items and next steps
@@ -119,6 +126,9 @@ Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 si
    - Retire or fix the legacy `pubsub_to_firestore` writer.
 8. **Planned (approved 2026-10-14, from the hub): Splunk lab consumer.** Add a Pub/Sub **pull** subscription `osl-splunk-lab` on `scanning-api-post` plus a subscriber-only service account. A puller container on the lab's Splunk VM pulls (outbound only), replaces `clientMac` with HMAC-SHA256 using its own key `osl-splunk-salt` (not `osl-mac-salt`), drops `ipv4`, `ipv6` and `userId`, and posts to Splunk HEC inside the VM. No n8n, nothing exposed to the Internet. Additive: no change to existing functions or subscriptions. Before building: confirm the project allows SA key creation and check daily volume against Splunk's 500 MB/day trial limit. Target: about a week after 2026-10-14.
 9. The public GitHub repo for this project is still pending. It must use fabricated sample data end to end, never real bystander MACs or locations.
+10. **Slow receiver responses (hub L3): changed 2026-12-09, result pending.** Meraki logged a few post errors a day on both networks (HTTP 200, but 1.0–2.4 s). The slow POSTs landed on instances that were already running, so `min-instances=1` was unlikely to help. Returning 200 before the publish completes was unsafe at 167m CPU (request-based billing is mandatory below 1 vCPU, so a publish could be lost after the response). `meraki_to_pubsub` now runs with **1 vCPU and concurrency 8** (was 167m and 1), same code, 256 MB, request-based billing, min instances 0. It is not proven that CPU was the cause: compare `postErrors` on both networks and POSTs of 0.8 s or more after 48 h (baseline: 4 in 48 h). When redeploying the receiver, pass `--cpu=1 --concurrency=8` so the setting isn't lost. Rollback: send traffic to revision `meraki-to-pubsub-00003-som`.
+11. **Stale n8n receiver (hub L1): removed 2026-12-10.** A stale n8n receiver (v2, never posted successfully) was deleted from ONC HQ. Checked after a reload: `meraki_to_pubsub` is the only receiver on ONC HQ (v2) and on QUINTA JOTE (v3).
+12. **Pipeline heartbeat for PRTG (hub L4): live since 2026-12-10.** PRTG **polls** the function `osl-heartbeat` instead of receiving a push: PRTG is internal only, and a push from GCP would need an inbound opening in the lab. Public GET (URL: `gcloud functions describe osl-heartbeat --gen2 --region=us-central1 --format='value(serviceConfig.uri)'`), returns `{"ok": …, "ageMinutes": {site: minutes}}` from the newest `location.sightings` row per site; ages only, no MACs or counts; cached 60 s, max 1 instance. `ok` is false when any site is silent for more than 30 min. Hub side: a REST Custom v2 sensor (`$.ok` = true, every 5 min). No push sensor or token needed. Redeploy with `deploy/deploy_heartbeat.sh`.
 
 ## 8. Where things are
 

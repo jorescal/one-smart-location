@@ -3,6 +3,11 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-09 [section] Hub requests L1–L4 (details: open items 10–12 in `src/PROJECT-STATUS.md`).
+  L2 done: combined network names ("ONC HQ", "QUINTA JOTE") in `src/PROJECT-STATUS.md` and `docs/homelab-handoff.md`; no `mac.detected` burst found or expected, because presence is keyed by site + MAC.
+  L3 changed: `meraki_to_pubsub` runs with 1 vCPU and concurrency 8; re-check `postErrors` after 48 h.
+  L4 done 2026-12-10: new `osl-heartbeat` function (public GET, ages only), `deploy/deploy_heartbeat.sh` and tests; deployed, first reply `ok: true`. **Hub interface change:** PRTG polls it with a REST Custom v2 sensor, so no push sensor or token.
+  L1 done 2026-12-10: a stale n8n receiver was removed from ONC HQ; only `meraki_to_pubsub` remains on each network.
 - 2026-10-14 [hub] Planned lab consumer: Splunk via a new pull subscription `osl-splunk-lab` on `scanning-api-post` and a puller on the lab's Splunk VM (MACs re-hashed with a separate key `osl-splunk-salt`; `ipv4`/`ipv6`/`userId` dropped; no n8n). Added as open item 8 in `src/PROJECT-STATUS.md`. Hub contract: `docs/integrations/location-scanning.md`. Nothing built yet.
 - 2026-10-10 [import] Imported all 8 knowledge files from the Claude Project
   "One Smart Location and scanning" (export 2026-10-10). Identifying values tokenized.

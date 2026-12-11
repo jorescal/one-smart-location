@@ -7,6 +7,8 @@
   deliver_webhook       Pub/Sub (presence-events) -> signed POST to WEBHOOK_URL
   daily_rollup          HTTP, Cloud Scheduler hourly -> MERGE last 3 days of visits into
                         visitor_days (feeds the loyalty view, kept 430 days)
+  heartbeat             HTTP, public GET: minutes since the newest sighting per site, for
+                        monitoring (PRTG polls it). Ages only, cached 60 s.
   alert_sink            HTTP: simple built-in webhook target. Verifies the signature,
                         stores alerts/{eventId} in Firestore and writes a log line.
 
@@ -254,6 +256,35 @@ def daily_rollup(request):
     job = bq().query(ROLLUP_SQL.format(dataset=dataset, table=BQ_TABLE))
     job.result()
     return {"rows_changed": job.num_dml_affected_rows or 0}
+
+
+# ---------------- 3c. heartbeat (monitoring) ----------------
+# Public on purpose, so it returns ages only. The 60 s cache plus --max-instances=1 caps
+# BigQuery at about one small query a minute, however often the URL is called.
+
+HEARTBEAT_MAX_AGE = timedelta(minutes=int(os.environ.get("HEARTBEAT_MAX_AGE_MINUTES", "30")))
+HEARTBEAT_SQL = """
+SELECT site, MAX(time) AS newest FROM `{table}`
+WHERE time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 DAY)
+GROUP BY site
+"""
+_beat = {"at": 0.0, "reply": None}
+
+
+@functions_framework.http
+def heartbeat(request):
+    if request.method != "GET":
+        return {"error": "Invalid method"}, 405
+    if time.time() - _beat["at"] > 60:
+        try:
+            rows = bq().query(HEARTBEAT_SQL.format(table=BQ_TABLE)).result(timeout=20)
+            newest = {r.site: r.newest for r in rows}
+            reply = core.heartbeat(newest, sorted(set(SITES.values())), now(), HEARTBEAT_MAX_AGE), 200
+        except Exception as e:
+            logging.error("heartbeat query failed: %s", e)
+            reply = {"ok": False, "error": "query failed"}, 503
+        _beat.update(at=time.time(), reply=reply)
+    return _beat["reply"]
 
 
 # ---------------- 4. deliver_webhook ----------------

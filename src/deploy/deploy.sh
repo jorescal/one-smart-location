@@ -79,6 +79,10 @@ gcloud functions deploy osl-unknown-summary "${COMMON[@]}" \
 gcloud functions deploy osl-daily-rollup "${COMMON[@]}" \
   --entry-point=daily_rollup --trigger-http --no-allow-unauthenticated
 
+# Monitoring endpoint, public GET (ages only). --max-instances=1 caps BigQuery use.
+gcloud functions deploy osl-heartbeat "${COMMON[@]}" \
+  --entry-point=heartbeat --trigger-http --allow-unauthenticated --max-instances=1
+
 if [ -z "$WEBHOOK_URL" ]; then
   gcloud functions deploy osl-alert-sink "${COMMON[@]}" \
     --entry-point=alert_sink --trigger-http --allow-unauthenticated \

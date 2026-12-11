@@ -179,5 +179,25 @@ class Misc(unittest.TestCase):
         self.assertFalse(core.verify("k", b"{}", None, sig, 1100))
 
 
+class Heartbeat(unittest.TestCase):
+    LIMIT = timedelta(minutes=30)
+
+    def beat(self, newest, sites):
+        return core.heartbeat(newest, sites, T0, self.LIMIT)
+
+    def test_fresh(self):
+        newest = {"A": T0 - timedelta(minutes=2), "B": T0 - timedelta(minutes=30)}
+        self.assertEqual(self.beat(newest, ["A", "B"]), {"ok": True, "ageMinutes": {"A": 2.0, "B": 30.0}})
+
+    def test_one_silent_site_fails(self):
+        newest = {"A": T0 - timedelta(minutes=2)}
+        self.assertEqual(self.beat(newest, ["A", "B"]), {"ok": False, "ageMinutes": {"A": 2.0, "B": None}})
+
+    def test_stale_future_and_no_sites(self):
+        self.assertFalse(self.beat({"A": T0 - timedelta(minutes=31)}, ["A"])["ok"])
+        self.assertEqual(self.beat({"A": T0 + timedelta(minutes=1)}, ["A"])["ageMinutes"]["A"], 0.0)
+        self.assertFalse(self.beat({}, [])["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

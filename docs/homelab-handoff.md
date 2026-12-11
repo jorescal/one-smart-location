@@ -10,7 +10,7 @@
 
 - **Meraki side:** Network-wide → General → Location and Scanning is configured on the same org as ONC HQ Lab (Rancho AP, Aparta AP) — a **Validator token** and a webhook **POST URL** are set, pushing client observations (MAC, RSSI, GPS-derived location) out of the Meraki dashboard.
 - **GCP side:** a **Pub/Sub** subscription is receiving those webhook posts, and a downstream process (Cloud Function or similar — you referenced n8n at one point too, not yet confirmed which is the actual mechanism) writes observations into **Firestore**, into what appeared to be a `MerakiObservation`-shaped document: fields for client MAC, IP, and precise GPS coordinates were visible in the console screenshot you shared.
-- **Dashboard:** Meraki's own native "Location analytics" view, for the network "ONC HQ - wireless," is already live and showing data — this is the feature you want to reproduce independently, for external users, rather than relying on Meraki's own dashboard.
+- **Dashboard:** Meraki's own native "Location analytics" view, for the network "ONC HQ" (its name since the networks were combined on 2026-12-07), is already live and showing data — this is the feature you want to reproduce independently, for external users, rather than relying on Meraki's own dashboard.
 - **Product framing (your words):** "100% cloud... similar way as the Location analytics from the Meraki dashboard but for external users."
 
 I have not seen the actual Cloud Function/n8n source, the exact Pub/Sub topic/subscription names, or the full Firestore schema beyond what appeared in the one document screenshot — that's the material still needed before any repo or fuller documentation can be built (see §5).

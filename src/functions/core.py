@@ -220,6 +220,18 @@ def departure(prev: dict, now: datetime, absence: timedelta) -> tuple[dict | Non
     return doc, ev
 
 
+# ---------- pipeline heartbeat ----------
+
+def heartbeat(newest: dict, sites: list, now: datetime, max_age: timedelta) -> dict:
+    """newest = {site: datetime of its latest sighting}. Ages only: no MACs, counts or ids.
+    ok is False if any site is older than max_age or has no recent sighting (age None)."""
+    ages = {s: (round(max(0.0, (now - newest[s]).total_seconds()) / 60, 1) if newest.get(s) else None)
+            for s in sites}
+    limit = max_age.total_seconds() / 60
+    return {"ok": bool(ages) and all(a is not None and a <= limit for a in ages.values()),
+            "ageMinutes": ages}
+
+
 # ---------- webhook signing ----------
 
 def sign(secret: str, body: bytes, timestamp: str) -> str:
