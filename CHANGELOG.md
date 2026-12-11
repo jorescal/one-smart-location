@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-10 [section] Storage re-check (open item 6) done: 177.88 MB after 65 days, projected about 1.1 GB per 400 days (free tier 10 GB). Item 9 updated: the public repo is live (since 2026-10-15). §8 lists the public repo, the hub and the local deploy copy.
 - 2026-12-10 [section] L3 interim check: warm-instance slow responses gone; remaining Meraki-reported errors are cold starts or upstream of the container (ONC HQ 5, mostly right after the deploy; QUINTA JOTE 1). Final check after 2026-12-11 20:35 (CR). See item 10 in `src/PROJECT-STATUS.md`.
 - 2026-12-09 [section] Hub requests L1–L4 (details: open items 10–12 in `src/PROJECT-STATUS.md`).
   L2 done: combined network names ("ONC HQ", "QUINTA JOTE") in `src/PROJECT-STATUS.md` and `docs/homelab-handoff.md`; no `mac.detected` burst found or expected, because presence is keyed by site + MAC.

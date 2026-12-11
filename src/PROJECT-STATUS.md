@@ -69,6 +69,8 @@ The longest range Looker Studio can show is **400 days**. Loyalty's `history_com
 
 Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 sightings a day (night hours) → about **1.1 GB per 400 days**. That's well under the free 10 GB. Re-check after a full week; daytime volume will be higher.
 
+**Re-checked 2026-12-10 (65 days of data, BigQuery console → table Details):** `location.sightings` 1,787,749 rows in 65 daily partitions, **177.88 MB** logical (12.76 MB physical, compressed); about 27,500 sightings and 2.7 MB a day, about 100 bytes per row. `location.visitor_days` 1,408 rows, 68.94 KB. Projection for the full 400-day window: about **1.1 GB**, confirming the 2026-10-08 estimate and staying about 9× under the free 10 GB. Next re-check: when the window first fills (2027-11) or if a site or a 3rd AP is added.
+
 ## 5. Security and privacy
 
 - **Secret rotation, done 2026-10-01:** the Meraki secret was rotated from 8 to 32 characters, set on all Meraki networks, and the old one removed.
@@ -110,6 +112,7 @@ Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 si
 | 2026-12-10 | Stale n8n receiver removed from ONC HQ; each network now lists only `meraki_to_pubsub` (ONC HQ v2, QUINTA JOTE v3) | ✔ |
 | 2026-12-10 23:57 UTC | `osl-heartbeat` revision `osl-heartbeat-00001` deployed; first reply `ok: true`, ONC HQ 0.7 min, Quinta JoTe 2.7 min | ✔ |
 | 2026-12-10 18:15 (CR) | L3 interim: Cloud Run 1 POST ≥ 0.8 s (cold start), 0 non-200 since the change; Meraki errors ONC HQ 5 (4 right after the deploy), QUINTA JOTE 1 | ⚠ partly fixed |
+| 2026-12-10 | Storage re-check: sightings 1.79 M rows / 177.88 MB in 65 days, visitor_days 68.94 KB; projected about 1.1 GB per 400 days | ✔ |
 | pending | First `randomized=true` row at Quinta JoTe (needs an unconnected phone near the Pool AP) | ⏳ re-check within 24 h |
 
 ## 7. Open items and next steps
@@ -119,14 +122,14 @@ Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 si
 3. Build the Looker Studio report, one page per site (LOOKER-STUDIO-LAYOUT.md).
 4. Phase 2: choose a phone alert channel (Telegram, email, WhatsApp or n8n). It plugs into `presence-events` with no changes to detection.
 5. Add more watchlist devices, with their owners' consent.
-6. Re-check storage after one week (`bq show` command in README).
+6. ~~Re-check storage after one week.~~ **Done 2026-12-10** (after 65 days): 177.88 MB, projected about 1.1 GB per 400 days; see §4.
 7. Later:
    - Scanning API v3 plus a 3rd AP per site, for positions and heatmaps.
    - Customer onboarding through the Meraki API (OAuth).
    - A web app for external users.
    - Retire or fix the legacy `pubsub_to_firestore` writer.
 8. **Planned (approved 2026-10-14, from the hub): Splunk lab consumer.** Add a Pub/Sub **pull** subscription `osl-splunk-lab` on `scanning-api-post` plus a subscriber-only service account. A puller container on the lab's Splunk VM pulls (outbound only), replaces `clientMac` with HMAC-SHA256 using its own key `osl-splunk-salt` (not `osl-mac-salt`), drops `ipv4`, `ipv6` and `userId`, and posts to Splunk HEC inside the VM. No n8n, nothing exposed to the Internet. Additive: no change to existing functions or subscriptions. Before building: confirm the project allows SA key creation and check daily volume against Splunk's 500 MB/day trial limit. Target: about a week after 2026-10-14.
-9. The public GitHub repo for this project is still pending. It must use fabricated sample data end to end, never real bystander MACs or locations.
+9. **Public GitHub repo: live** at `github.com/jorescal/one-smart-location` since 2026-10-15. It is this section, published from the ONC HQ Lab hub with `tools/sync.sh push location-scanning` (git subtree) after the sanitizer passes; identifying values are `{{TOKENS}}`, and tests use only fabricated data (RFC 7042 documentation MACs). Last sync 2026-12-10. Rule unchanged: never publish real bystander MACs or locations.
 10. **Slow receiver responses (hub L3): changed 2026-12-09; interim check 2026-12-10 — partly fixed.** Since the change, Cloud Run logged one slow POST (1.97 s, a cold start) and no non-200s; the warm-instance slow responses are gone. Meraki still reports errors measured on its side: ONC HQ 5 (4 of them within 90 min of the deploy, incl. one HTTP 500 and one timeout that never reached the container; 1 since), QUINTA JOTE 1 (in the same window; none in the following 20 h; before the change about 2 a day). Most remaining errors are cold starts or happen before the request reaches the container. Next: re-check after 2026-12-11 20:35 (CR); if cold-start errors persist, consider `min-instances=1`. Meraki logged a few post errors a day on both networks (HTTP 200, but 1.0–2.4 s). The slow POSTs landed on instances that were already running, so `min-instances=1` was unlikely to help. Returning 200 before the publish completes was unsafe at 167m CPU (request-based billing is mandatory below 1 vCPU, so a publish could be lost after the response). `meraki_to_pubsub` now runs with **1 vCPU and concurrency 8** (was 167m and 1), same code, 256 MB, request-based billing, min instances 0. It is not proven that CPU was the cause: compare `postErrors` on both networks and POSTs of 0.8 s or more after 48 h (baseline: 4 in 48 h). When redeploying the receiver, pass `--cpu=1 --concurrency=8` so the setting isn't lost. Rollback: send traffic to revision `meraki-to-pubsub-00003-som`.
 11. **Stale n8n receiver (hub L1): removed 2026-12-10.** A stale n8n receiver (v2, never posted successfully) was deleted from ONC HQ. Checked after a reload: `meraki_to_pubsub` is the only receiver on ONC HQ (v2) and on QUINTA JOTE (v3).
 12. **Pipeline heartbeat for PRTG (hub L4): live since 2026-12-10.** PRTG **polls** the function `osl-heartbeat` instead of receiving a push: PRTG is internal only, and a push from GCP would need an inbound opening in the lab. Public GET (URL: `gcloud functions describe osl-heartbeat --gen2 --region=us-central1 --format='value(serviceConfig.uri)'`), returns `{"ok": …, "ageMinutes": {site: minutes}}` from the newest `location.sightings` row per site; ages only, no MACs or counts; cached 60 s, max 1 instance. `ok` is false when any site is silent for more than 30 min. Hub side: a REST Custom v2 sensor (`$.ok` = true, every 5 min). No push sensor or token needed. Redeploy with `deploy/deploy_heartbeat.sh`.
@@ -135,7 +138,9 @@ Storage measured on 2026-10-08: about 100 bytes per sighting and about 26,500 si
 
 | Item | Location |
 |---|---|
-| Code, deploy script, tests | `onesmart-location/` in the "Location and scanning" folder; bundle `onesmart-location-deploy.tgz` |
+| Public repo (sanitized, synced from the hub) | `github.com/jorescal/one-smart-location` |
+| Source of truth (tokenized) | ONC HQ Lab hub, `sections/location-scanning/` |
+| Local copy with real values, for deploying | `onesmart-location/` in the "Location and scanning" folder (refreshed from the hub 2026-12-10) |
 | How it works, retention, commands | `onesmart-location/README.md` (project: `claude/phase1-presence-alerts-analytics.md`) |
 | Findings and change log | `onesmart-location/FINDINGS-2026-10-01.md` (project: `claude/gcp-findings-2026-10-01.md`) |
 | Looker Studio guide | `onesmart-location/LOOKER-STUDIO-LAYOUT.md` (project: `claude/looker-studio-layout.md`) |
