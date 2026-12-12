@@ -115,3 +115,171 @@ SELECT c.site, c.local_date,
 FROM counted c CROSS JOIN start_day sd
 WHERE c.local_date >= DATE_SUB(CURRENT_DATE('America/Costa_Rica'), INTERVAL 399 DAY)
 GROUP BY 1, 2, 3, 4;
+
+
+-- Device profiles and classes (open item 13a). One row per hashed MAC per site, over the
+-- last 30 days (America/Costa_Rica). Thresholds are in the params CTE. First matching class wins:
+--   infrastructure      on >= 5 days, and either heard in >= 80 % of the clock hours since it first
+--                       appeared, or (always-on at weak signal, e.g. a neighbour's IoT) heard in >= 160 of
+--                       the 168 weekday-hour slots and >= 55 % of hours while mostly NOT on our Wi-Fi
+--                       (APs, cameras, printers, always-on IoT) -> the own-equipment exclusion list (item 2)
+--                       Tuned 2026-12-12 on real data (first cut: 80 % and 7 days only).
+--   resident            present on >= 15 of 30 days, and on >= 8 of those days also at night (00:00-04:59)
+--   regular_visitor     a visit (>= 5 min at >= -80 dBm, same rule as v_sessions) on >= 4 days
+--   occasional_visitor  a visit on 1-3 days
+--   passerby            seen, never a visit
+-- Randomized MACs are kept: a phone's private Wi-Fi address is stable per network, so it profiles
+-- normally; a rotating probe MAC just shows up as a one-day passerby. class_confident = FALSE while
+-- the device has less than 14 days of history in the window (new devices get a provisional class).
+-- first_seen covers all retained sightings (up to 400 days); that subquery reads only 3 columns.
+CREATE OR REPLACE VIEW `${PROJECT}.${DATASET}.v_device_profile` AS
+WITH params AS (
+  SELECT 0.80 AS infra_hour_share, 5 AS infra_min_days,
+         160 AS infra_alt_slots, 0.55 AS infra_alt_share, 0.5 AS infra_alt_max_wifi,
+         15 AS resident_days, 8 AS resident_nights,
+         4 AS regular_visit_days, 14 AS confident_days
+),
+s AS (  -- literal 30-day filter so BigQuery prunes partitions of sightings
+  SELECT site, mac_hash, time, rssi_dbm, randomized, watchlist, manufacturer, os, nearest_ap_mac,
+         DATETIME(time, 'America/Costa_Rica') AS lt
+  FROM `${PROJECT}.${DATASET}.sightings`
+  WHERE time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 DAY) AND site IS NOT NULL
+),
+first_ever AS (
+  SELECT site, mac_hash, MIN(time) AS first_seen
+  FROM `${PROJECT}.${DATASET}.sightings`
+  WHERE site IS NOT NULL
+  GROUP BY 1, 2
+),
+base AS (
+  SELECT site, mac_hash,
+    LOGICAL_OR(randomized) AS randomized,
+    LOGICAL_OR(watchlist) AS watchlist,
+    MAX(manufacturer) AS manufacturer,
+    MAX(os) AS os,
+    MAX(time) AS last_seen,
+    COUNT(*) AS sightings_30d,
+    COUNT(DISTINCT TIMESTAMP_TRUNC(time, HOUR)) AS hours_heard,
+    APPROX_QUANTILES(rssi_dbm, 2)[SAFE_OFFSET(1)] AS median_rssi_dbm,  -- NULLs ignored
+    COUNTIF(rssi_dbm IS NULL) / COUNT(*) AS on_wifi_share               -- NULL rssi = associated (v2)
+  FROM s
+  GROUP BY 1, 2
+),
+daily AS (
+  SELECT site, mac_hash, DATE(lt) AS d, LOGICAL_OR(EXTRACT(HOUR FROM lt) < 5) AS night
+  FROM s
+  GROUP BY 1, 2, 3
+),
+days AS (
+  SELECT site, mac_hash, COUNT(*) AS days_present_30d, COUNTIF(night) AS night_days_30d
+  FROM daily
+  GROUP BY 1, 2
+),
+how AS (  -- hour of week: on how many days was the device heard in that weekday-hour
+  SELECT site, mac_hash, EXTRACT(DAYOFWEEK FROM lt) AS dow, EXTRACT(HOUR FROM lt) AS hr,
+         COUNT(DISTINCT DATE(lt)) AS days
+  FROM s
+  GROUP BY 1, 2, 3, 4
+),
+how_agg AS (
+  SELECT site, mac_hash,
+    COUNT(*) AS active_hours_of_week,  -- of 168
+    ARRAY_AGG(STRUCT(dow, hr AS hour, days) ORDER BY dow, hr) AS hour_of_week,
+    ARRAY_AGG(STRUCT(dow, hr) ORDER BY days DESC, dow, hr LIMIT 1)[OFFSET(0)] AS peak
+  FROM how
+  GROUP BY 1, 2
+),
+marked AS (  -- sessions: same rules as v_sessions, but randomized MACs included
+  SELECT site, mac_hash, time, rssi_dbm,
+    IF(TIMESTAMP_DIFF(time, LAG(time) OVER w, MINUTE) <= 20, 0, 1) AS new_session
+  FROM s
+  WHERE rssi_dbm IS NULL OR rssi_dbm >= -85
+  WINDOW w AS (PARTITION BY site, mac_hash ORDER BY time)
+),
+sess AS (
+  SELECT site, mac_hash, session_no,
+    MIN(time) AS start_time,
+    TIMESTAMP_DIFF(MAX(time), MIN(time), SECOND) / 60 AS dwell_minutes,
+    (MAX(COALESCE(rssi_dbm, 0)) >= -80 AND TIMESTAMP_DIFF(MAX(time), MIN(time), SECOND) >= 300) AS is_visit
+  FROM (
+    SELECT *, SUM(new_session) OVER (PARTITION BY site, mac_hash ORDER BY time) AS session_no
+    FROM marked
+  )
+  GROUP BY 1, 2, 3
+),
+sess_sum AS (
+  SELECT site, mac_hash,
+    COUNT(*) AS sessions_30d,
+    COUNTIF(is_visit) AS visits_30d,
+    COUNT(DISTINCT IF(is_visit, DATE(start_time, 'America/Costa_Rica'), NULL)) AS visit_days_30d,
+    APPROX_QUANTILES(dwell_minutes, 2)[OFFSET(1)] AS median_dwell_minutes,
+    APPROX_QUANTILES(IF(is_visit, dwell_minutes, NULL), 2)[SAFE_OFFSET(1)] AS median_visit_minutes
+  FROM sess
+  GROUP BY 1, 2
+),
+ap AS (
+  SELECT site, mac_hash,
+    ARRAY_AGG(nearest_ap_mac ORDER BY n DESC, nearest_ap_mac LIMIT 1)[OFFSET(0)] AS preferred_ap_mac,
+    COUNT(*) AS aps_heard
+  FROM (
+    SELECT site, mac_hash, nearest_ap_mac, COUNT(*) AS n
+    FROM s WHERE nearest_ap_mac IS NOT NULL
+    GROUP BY 1, 2, 3
+  )
+  GROUP BY 1, 2
+),
+joined AS (
+  SELECT b.*, f.first_seen, d.days_present_30d, d.night_days_30d,
+    h.active_hours_of_week, h.hour_of_week, h.peak,
+    COALESCE(ss.sessions_30d, 0) AS sessions_30d,
+    COALESCE(ss.visits_30d, 0) AS visits_30d,
+    COALESCE(ss.visit_days_30d, 0) AS visit_days_30d,
+    ss.median_dwell_minutes, ss.median_visit_minutes,
+    a.preferred_ap_mac, a.aps_heard,
+    -- hours the device could have been heard: since it first appeared, at most the 30-day window
+    TIMESTAMP_DIFF(CURRENT_TIMESTAMP(),
+      GREATEST(f.first_seen, TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 DAY)), HOUR) + 1 AS possible_hours,
+    TIMESTAMP_DIFF(CURRENT_TIMESTAMP(),
+      GREATEST(f.first_seen, TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 30 DAY)), DAY) AS history_days
+  FROM base b
+  JOIN first_ever f USING (site, mac_hash)
+  JOIN days d USING (site, mac_hash)
+  JOIN how_agg h USING (site, mac_hash)
+  LEFT JOIN sess_sum ss USING (site, mac_hash)
+  LEFT JOIN ap a USING (site, mac_hash)
+)
+SELECT
+  j.site, j.mac_hash,
+  CASE
+    WHEN j.days_present_30d >= p.infra_min_days
+         AND (j.hours_heard / j.possible_hours >= p.infra_hour_share
+              OR (j.active_hours_of_week >= p.infra_alt_slots
+                  AND j.hours_heard / j.possible_hours >= p.infra_alt_share
+                  AND j.on_wifi_share < p.infra_alt_max_wifi)) THEN 'infrastructure'
+    WHEN j.days_present_30d >= p.resident_days AND j.night_days_30d >= p.resident_nights THEN 'resident'
+    WHEN j.visit_days_30d >= p.regular_visit_days THEN 'regular_visitor'
+    WHEN j.visit_days_30d >= 1 THEN 'occasional_visitor'
+    ELSE 'passerby'
+  END AS device_class,
+  j.history_days >= p.confident_days AS class_confident,
+  j.watchlist, j.randomized, j.manufacturer, j.os,
+  j.first_seen, j.last_seen, j.history_days,
+  j.days_present_30d, j.night_days_30d, j.sightings_30d,
+  ROUND(LEAST(j.hours_heard / j.possible_hours, 1), 3) AS hour_share,
+  j.active_hours_of_week,
+  ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][OFFSET(j.peak.dow - 1)] AS peak_weekday,
+  j.peak.hr AS peak_hour_local,
+  j.hour_of_week,  -- ARRAY<STRUCT<dow 1=Sun, hour, days>>, non-empty slots only
+  j.sessions_30d, j.visits_30d, j.visit_days_30d,
+  ROUND(j.median_dwell_minutes, 1) AS median_dwell_minutes,
+  ROUND(j.median_visit_minutes, 1) AS median_visit_minutes,
+  j.preferred_ap_mac, j.aps_heard,
+  j.median_rssi_dbm,
+  CASE
+    WHEN j.median_rssi_dbm IS NULL THEN 'associated'  -- v2 reports rssi 0 for associated clients
+    WHEN j.median_rssi_dbm >= -65 THEN 'near'
+    WHEN j.median_rssi_dbm >= -80 THEN 'mid'
+    ELSE 'far'
+  END AS rssi_band,
+  ROUND(j.on_wifi_share, 3) AS on_wifi_share
+FROM joined j CROSS JOIN params p;

@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-12 [section] Item 13a: new view `v_device_profile` in `src/bigquery/views.sql` (one row per hashed MAC per site, last 30 days: presence, hour-of-week map, sessions/visits, dwell, preferred AP, RSSI band; rule-based `device_class` infrastructure / resident / regular_visitor / occasional_visitor / passerby, plus `class_confident`). Deployed to BigQuery `location` and tuned on real data (infrastructure: 5 days; plus an always-on weak-signal rule). `src/PROJECT-STATUS.md` item 13a updated.
 - 2026-12-11 [hub] `README.md` status: current state as of 2026-12-11 (PRTG polls `osl-heartbeat`, receiver timing logs while the latency fix is chosen, Looker Studio and phase 2 still to do).
 - 2026-12-11 [hub] `claude/project-instructions.md`: coordination protocol (read the hub's docs/coordination/ change log, dependency register and claims; check before changing anything shared; send change rows back as a hub interface change). These are the project's first custom instructions.
 - 2026-12-12 [section] Splunk role refined: correlation layer, not a second analytics copy. New `docs/splunk-feed.md` (data contract: `osl:sighting`, `osl:anomaly`, transport, privacy, volume); item 8 updated. Lab-wide pattern and a proposal to radiation-sensor recorded in the hub.
