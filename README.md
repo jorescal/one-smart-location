@@ -35,6 +35,7 @@ be bundled and deployed as-is.
 | `src/deploy/deploy.sh` | Deploy script (run in Cloud Shell) |
 | `src/tests/` | Unit tests for `core.py` |
 | `src/tools/` | `device_profile.py`, `watchlist.py`, `meraki_location_audit.py`, `gcp_discovery.sh`, `firestore_strip_secret.py` |
+| `docs/splunk-feed.md` | Splunk feed data contract (correlation layer, not built) |
 | `docs/meraki-api-task-resolution.md` | Meraki Dashboard API notes |
 | `docs/homelab-handoff.md` | What the ONC HQ Lab hub knew at the split (2026-09-09) |
 | `docs/cross-project-update.md` | Facts this section published back to the hub (`CROSS-PROJECT-UPDATE.md` locally) |
