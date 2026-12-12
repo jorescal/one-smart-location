@@ -4,6 +4,7 @@ Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab
 `section` (edited in this repo or its Claude Project) or `import`.
 
 - 2026-12-11 [hub] `claude/project-instructions.md`: coordination protocol (read the hub's docs/coordination/ change log, dependency register and claims; check before changing anything shared; send change rows back as a hub interface change). These are the project's first custom instructions.
+- 2026-12-11 [section] Receiver: per-POST timing log added to `src/receiver/meraki_to_pubsub/main.py` (durations and counts only) and deployed as revision `meraki-to-pubsub-00005-rax` (rollback: `meraki-to-pubsub-00004-qt7`). Hub interface change: none beyond the coordination log rows.
 - 2026-12-11 [section] L3 final check: the CPU change did not fix the slow responses (rate unchanged; warm-instance POSTs of ~1.05 s point to the Pub/Sub publish). Next step proposed in item 10 of `src/PROJECT-STATUS.md`; nothing deployed.
 - 2026-12-10 [section] Storage re-check (open item 6) done: 177.88 MB after 65 days, projected about 1.1 GB per 400 days (free tier 10 GB). Item 9 updated: the public repo is live (since 2026-10-15). §8 lists the public repo, the hub and the local deploy copy.
 - 2026-12-10 [section] L3 interim check: warm-instance slow responses gone; remaining Meraki-reported errors are cold starts or upstream of the container (ONC HQ 5, mostly right after the deploy; QUINTA JOTE 1). Final check after 2026-12-11 20:35 (CR). See item 10 in `src/PROJECT-STATUS.md`.
