@@ -5,6 +5,7 @@ Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab
 
 - 2026-12-11 [hub] `README.md` status: current state as of 2026-12-11 (PRTG polls `osl-heartbeat`, receiver timing logs while the latency fix is chosen, Looker Studio and phase 2 still to do).
 - 2026-12-11 [hub] `claude/project-instructions.md`: coordination protocol (read the hub's docs/coordination/ change log, dependency register and claims; check before changing anything shared; send change rows back as a hub interface change). These are the project's first custom instructions.
+- 2026-12-12 [section] Decision: BigQuery does the real work (item 13, routines for IoT automation); Splunk is an optional CV copy on Splunk Free after 2026-12-14 (item 8 updated). Hub interface change recorded in `docs/coordination/`.
 - 2026-12-12 [section] Plan: open item 13 (device profiles and classes, per-site anomaly baseline for PRTG, routines for IoT automation) added to `src/PROJECT-STATUS.md`. Nothing built yet.
 - 2026-12-11 [section] Receiver: per-POST timing log added to `src/receiver/meraki_to_pubsub/main.py` (durations and counts only) and deployed as revision `meraki-to-pubsub-00005-rax` (rollback: `meraki-to-pubsub-00004-qt7`). Hub interface change: none beyond the coordination log rows.
 - 2026-12-11 [section] L3 final check: the CPU change did not fix the slow responses (rate unchanged; warm-instance POSTs of ~1.05 s point to the Pub/Sub publish). Next step proposed in item 10 of `src/PROJECT-STATUS.md`; nothing deployed.
