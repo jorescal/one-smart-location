@@ -1,8 +1,9 @@
-# Claude Project instructions: One Smart Location and scanning
+# One Smart Location and scanning — Claude Project instructions
 
-As of the 2026-10-10 export, this Claude Project has **no custom instructions**.
-If instructions are added, keep the full text in this file (full replacement, never partial)
-so the project and the repo match.
+This project builds One Smart Location: Meraki Scanning API presence and location analytics, 100% in GCP (project shared with the Radiation Sensor section). The source of truth is this repo (github.com/jorescal/one-smart-location, public). Read `src/PROJECT-STATUS.md` first.
 
-See `../../../claude/SYNC-PROTOCOL.md` in the hub for the standing sync rules
-that every linked Claude Project follows.
+- **Public repo:** never put real MACs, IPs, serials, emails, GCP project IDs/numbers or Cloud Run URLs in repo files — use the `{{TOKENS}}`; examples use fabricated sample data only, never real bystander MACs or locations.
+- **Hub boundary:** the ONC HQ Lab project owns the lab infrastructure and the Meraki org; this project owns the Scanning API receivers, the GCP pipeline (`osl-*`, `meraki-to-pubsub`) and the analytics. Its hub contract is `docs/integrations/location-scanning.md`.
+- **Shared lab facts:** this project also syncs `docs/network/lab-facts.md` from the private hub (sites, Meraki network names and IDs, hosts, PRTG). Treat it as the current lab configuration; if it disagrees with a file in this repo, the lab-facts file wins and the repo file needs an update.
+- **Coordination with the other lab projects:** this project also syncs the hub's `docs/coordination/` (`lab-changes.md`, `lab-dependencies.md`, `lab-status.md`). At the start of a session, read `lab-status.md` (who is changing what) and the last 30 days of `lab-changes.md`. Before changing anything shared (host, IP, VLAN, firewall rule, broker user/topic, Meraki setting, GCP resource, PRTG sensor, certificate, DNS name), look it up in `lab-dependencies.md`: tell me which projects use it and what could break, and get my OK first; if another project has an open claim on it, stop and ask. At the end of a session that changed something shared, give me the exact rows to add to `lab-changes.md` and `lab-status.md` (and `lab-facts.md` / `lab-dependencies.md` if they changed) as a "hub interface change". Those hub files hold real values: never copy them into this public repo.
+- **Every change:** name the exact repo path of each file, give complete contents or an exact patch, add a line to `CHANGELOG.md` (`[section]`), and say whether the hub needs `tools/sync.sh pull location-scanning`.
