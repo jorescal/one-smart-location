@@ -1,8 +1,8 @@
 # One Smart Location and scanning: project status
 
-**As of 2026-12-10.** GCP project `{{GCP_PROJECT_ID}}` ("{{GCP_PROJECT_NAME}}"), region `us-central1`, owner {{OWNER_EMAIL}}.
+**As of 2026-12-14.** GCP project `{{GCP_PROJECT_ID}}` ("{{GCP_PROJECT_NAME}}"), region `us-central1`, owner {{OWNER_EMAIL}}.
 
-**Status: phase 1 is live and verified end to end.** Presence alerts and Meraki-style statistics run for two sites. Next steps are the Looker Studio report and phase 2 (alerts to a phone channel).
+**Status: phase 1 is live and verified end to end.** Presence alerts and Meraki-style statistics run for two sites; device profiles and classes (13a) and the own-equipment exclusion (item 2) are live since 2026-12-12; PRTG polls `osl-heartbeat`. Hub requests L1–L4 are closed except the L3 decision (accept recommended, item 10). Next: 13b anomaly baseline, the Looker Studio report, phase 2 (phone alert channel); the Splunk feed (item 8) after the hub's MX syslog feed.
 
 **Change 2026-10-09:** the Quinta JoTe wireless network was switched from Scanning API **v2 to v3** so that phones that never connect (randomized MACs) are reported. ONC HQ stays on v2 until Quinta JoTe is verified. See section 5b.
 
