@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-14 [section] Item 13b (BigQuery part): new views `v_unknown_hourly` and `v_unknown_anomaly` in `src/bigquery/views.sql` (per-site unknown-device count per hour, hour-of-week baseline over 8 weeks, robust anomaly score). Deployed and checked on real data (ONC HQ: 1 high hour in 14 days). PRTG endpoint and sensors not built yet. `src/PROJECT-STATUS.md` item 13b updated.
 - 2026-12-14 [section] L3 closed: Jores accepted the occasional slow responses (Pub/Sub publish latency, all HTTP 200); timing log stays on (revision 00005). `src/PROJECT-STATUS.md` item 10, status line and verification log updated. Nothing deployed.
 - 2026-12-14 [section] L3 timing-log review: 32 slow POSTs in ~2.7 days (31 in one 53-minute burst on 2026-12-11), all HTTP 200; the time is all spent waiting for Pub/Sub to acknowledge the publish. Recommendation: accept and keep the timing log (item 10). Nothing deployed.
 - 2026-12-12 [section] Item 2: own equipment excluded from the analytics. New view `v_own_equipment` (infrastructure devices from `v_device_profile`); `v_sessions`, `v_daily` and `v_loyalty` leave them out (`v_hourly` through `v_sessions`). `v_device_profile` and `v_own_equipment` now sit at the top of `src/bigquery/views.sql` so `deploy.sh` creates them first. Deployed; last 7 days at ONC HQ: visitors 142 → 71, capture rate 0.26 → 0.21. `src/PROJECT-STATUS.md` item 2 updated.

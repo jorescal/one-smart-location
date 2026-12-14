@@ -298,3 +298,97 @@ SELECT c.site, c.local_date,
 FROM counted c CROSS JOIN start_day sd
 WHERE c.local_date >= DATE_SUB(CURRENT_DATE('America/Costa_Rica'), INTERVAL 399 DAY)
 GROUP BY 1, 2, 3, 4;
+
+
+-- Unknown devices per site per clock hour (open item 13b). Unknown = not watchlisted, not randomized
+-- (same rule as the hourly unknown_summary alert) and not own equipment (item 2, v_own_equipment).
+-- Last 63 days, one row per site and hour including empty hours. data_ok = FALSE when the site sent no
+-- sighting at all that hour (pipeline or AP down: own equipment is always heard), so those hours stay
+-- out of the baseline. Costa Rica has no DST, so UTC hours line up with local hours.
+CREATE OR REPLACE VIEW `${PROJECT}.${DATASET}.v_unknown_hourly` AS
+WITH sites AS (
+  SELECT DISTINCT site FROM `${PROJECT}.${DATASET}.sightings`
+  WHERE time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 63 DAY) AND site IS NOT NULL
+),
+hours AS (
+  SELECT site, h AS hour_start
+  FROM sites, UNNEST(GENERATE_TIMESTAMP_ARRAY(
+    TIMESTAMP_TRUNC(TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 63 DAY), HOUR),
+    TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR), INTERVAL 1 HOUR)) AS h
+),
+s AS (
+  SELECT x.site, TIMESTAMP_TRUNC(x.time, HOUR) AS hour_start, x.mac_hash, x.watchlist, x.randomized,
+         o.mac_hash IS NOT NULL AS own
+  FROM `${PROJECT}.${DATASET}.sightings` x
+  LEFT JOIN `${PROJECT}.${DATASET}.v_own_equipment` o USING (site, mac_hash)
+  WHERE x.time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 64 DAY) AND x.site IS NOT NULL
+),
+agg AS (
+  SELECT site, hour_start,
+    COUNT(*) AS sightings,
+    COUNT(DISTINCT IF(NOT watchlist AND NOT randomized AND NOT own, mac_hash, NULL)) AS unknown_devices,
+    COUNT(DISTINCT IF(randomized, mac_hash, NULL)) AS randomized_macs,
+    COUNT(DISTINCT IF(own, mac_hash, NULL)) AS own_devices
+  FROM s
+  GROUP BY 1, 2
+)
+SELECT
+  h.site, h.hour_start,
+  DATETIME(h.hour_start, 'America/Costa_Rica') AS local_hour_start,
+  EXTRACT(DAYOFWEEK FROM DATETIME(h.hour_start, 'America/Costa_Rica')) AS dow,  -- 1 = Sunday
+  EXTRACT(HOUR FROM DATETIME(h.hour_start, 'America/Costa_Rica')) AS hour,
+  COALESCE(a.unknown_devices, 0) AS unknown_devices,
+  COALESCE(a.randomized_macs, 0) AS randomized_macs,
+  COALESCE(a.own_devices, 0) AS own_devices,
+  a.sightings IS NOT NULL AS data_ok,
+  h.hour_start = TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR) AS partial_hour
+FROM hours h
+LEFT JOIN agg a USING (site, hour_start);
+
+
+-- Per-site baseline and anomaly score (open item 13b). For each hour of the last 14 days: the usual
+-- unknown-device count for the same weekday and hour over the previous 8 weeks (median, with the
+-- quartiles as the usual range), and a robust score = (now - usual) / spread, where spread is the
+-- larger of IQR/1.349, sqrt(usual) (count noise) and 1. anomaly = 'high' / 'low' when |score| >= 3
+-- and the count is at least 3 devices away from usual; NULL score with fewer than 3 baseline weeks,
+-- for the running (partial) hour, and for hours with data_ok = FALSE. Feeds PRTG (latest complete
+-- hour per site) and the Splunk osl:anomaly events (docs/splunk-feed.md).
+CREATE OR REPLACE VIEW `${PROJECT}.${DATASET}.v_unknown_anomaly` AS
+WITH params AS (SELECT 3.0 AS min_score, 3 AS min_delta, 3 AS min_weeks),
+u AS (SELECT * FROM `${PROJECT}.${DATASET}.v_unknown_hourly`),
+base AS (
+  SELECT c.site, c.hour_start,
+    COUNT(p.hour_start) AS baseline_weeks,
+    APPROX_QUANTILES(p.unknown_devices, 4) AS q
+  FROM u c
+  LEFT JOIN u p
+    ON p.site = c.site AND p.dow = c.dow AND p.hour = c.hour
+   AND p.hour_start < c.hour_start
+   AND p.hour_start >= TIMESTAMP_SUB(c.hour_start, INTERVAL 56 DAY)
+   AND p.data_ok AND NOT p.partial_hour
+  WHERE c.hour_start >= TIMESTAMP_SUB(TIMESTAMP_TRUNC(CURRENT_TIMESTAMP(), HOUR), INTERVAL 14 DAY)
+  GROUP BY 1, 2
+),
+scored AS (
+  SELECT c.site, c.hour_start, c.local_hour_start, c.dow, c.hour, c.data_ok, c.partial_hour,
+    c.unknown_devices AS unknown_now, c.randomized_macs, b.baseline_weeks,
+    b.q[SAFE_OFFSET(2)] AS unknown_usual,
+    b.q[SAFE_OFFSET(1)] AS usual_low,
+    b.q[SAFE_OFFSET(3)] AS usual_high,
+    IF(b.baseline_weeks >= p.min_weeks AND c.data_ok AND NOT c.partial_hour,
+       (c.unknown_devices - b.q[SAFE_OFFSET(2)])
+         / GREATEST((b.q[SAFE_OFFSET(3)] - b.q[SAFE_OFFSET(1)]) / 1.349, SQRT(GREATEST(b.q[SAFE_OFFSET(2)], 1)), 1),
+       NULL) AS score,
+    p.min_score, p.min_delta
+  FROM u c
+  JOIN base b USING (site, hour_start)
+  CROSS JOIN params p
+)
+SELECT site, hour_start, local_hour_start, dow, hour, unknown_now, unknown_usual, usual_low, usual_high,
+  baseline_weeks, ROUND(score, 2) AS score,
+  CASE
+    WHEN score >= min_score AND unknown_now - unknown_usual >= min_delta THEN 'high'
+    WHEN score <= -min_score AND unknown_usual - unknown_now >= min_delta THEN 'low'
+  END AS anomaly,
+  randomized_macs, data_ok, partial_hour
+FROM scored;
