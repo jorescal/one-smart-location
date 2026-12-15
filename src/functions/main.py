@@ -9,14 +9,18 @@
                         visitor_days (feeds the loyalty view, kept 430 days)
   heartbeat             HTTP, public GET: minutes since the newest sighting per site, for
                         monitoring (PRTG polls it). Ages only, cached 60 s.
+  anomaly               HTTP GET with key (header X-OSL-Key): per-site unknown-device count, usual
+                        count and anomaly score for the latest complete hour (item 13b), plain JSON
+                        or PRTG format (?format=prtg&site=...). Recomputed once an hour.
   alert_sink            HTTP: simple built-in webhook target. Verifies the signature,
                         stores alerts/{eventId} in Firestore and writes a log line.
 
 Config (env vars; secrets injected from Secret Manager):
   GCP_PROJECT, EVENTS_TOPIC=presence-events, BQ_TABLE=project.location.sightings,
-  ABSENCE_MINUTES=10, SITES='ONC HQ=mac,mac;Quinta JoTe=mac,mac', MAC_SALT (secret), WEBHOOK_URL (secret), WEBHOOK_SECRET (secret)
+  ABSENCE_MINUTES=10, SITES='ONC HQ=mac,mac;Quinta JoTe=mac,mac', MAC_SALT (secret), WEBHOOK_URL (secret), WEBHOOK_SECRET (secret), ANOMALY_KEY (secret)
 """
 import base64
+import hmac
 import json
 import logging
 import os
@@ -286,6 +290,55 @@ def heartbeat(request):
         _beat.update(at=time.time(), reply=reply)
     return _beat["reply"]
 
+
+
+# ---------------- 3d. anomaly (monitoring, item 13b) ----------------
+# Counts can show when a site is busy or empty, so unlike heartbeat this one needs a key
+# (secret osl-anomaly-key; header X-OSL-Key, or ?key= for clients that cannot send headers).
+# v_unknown_anomaly scans about 110 MB, so the reply is computed once per completed hour and
+# cached (with --max-instances=1): about 24 queries a day however often PRTG polls.
+
+ANOMALY_KEY = os.environ.get("ANOMALY_KEY", "")
+ANOMALY_SQL = """
+SELECT site, unknown_now, unknown_usual, usual_low, usual_high, baseline_weeks, score, anomaly, data_ok
+FROM `{dataset}.v_unknown_anomaly`
+WHERE hour_start = @hour
+"""
+_anom = {"hour": None, "at": 0.0, "reply": None, "status": 503}
+
+
+def _anomaly_reply():
+    hour = core.anomaly_hour(now())
+    stale = _anom["hour"] != hour or (_anom["status"] != 200 and time.time() - _anom["at"] > 60)
+    if stale:
+        try:
+            cfg = bigquery.QueryJobConfig(query_parameters=[bigquery.ScalarQueryParameter("hour", "TIMESTAMP", hour)])
+            dataset = BQ_TABLE.rsplit(".", 1)[0]
+            rows = [dict(r.items()) for r in bq().query(ANOMALY_SQL.format(dataset=dataset), job_config=cfg).result(timeout=60)]
+            reply, status = core.anomaly_reply(rows, sorted(set(SITES.values())), hour), 200
+        except Exception as e:
+            logging.error("anomaly query failed: %s", e)
+            reply, status = {"ok": False, "error": "query failed"}, 503
+        _anom.update(hour=hour, at=time.time(), reply=reply, status=status)
+    return _anom["reply"], _anom["status"]
+
+
+@functions_framework.http
+def anomaly(request):
+    if request.method != "GET":
+        return {"error": "Invalid method"}, 405
+    if not ANOMALY_KEY:
+        logging.error("ANOMALY_KEY not configured")
+        return {"error": "not configured"}, 500
+    key = request.headers.get("X-OSL-Key") or request.args.get("key") or ""
+    if not hmac.compare_digest(key.encode(), ANOMALY_KEY.encode()):
+        return {"error": "forbidden"}, 403
+    reply, status = _anomaly_reply()
+    if request.args.get("format") == "prtg":
+        if status != 200:
+            return {"prtg": {"error": 1, "text": "anomaly query failed"}}, 200
+        return core.prtg_anomaly(reply, request.args.get("site")), 200
+    return reply, status
 
 # ---------------- 4. deliver_webhook ----------------
 

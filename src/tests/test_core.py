@@ -199,5 +199,34 @@ class Heartbeat(unittest.TestCase):
         self.assertFalse(self.beat({}, [])["ok"])
 
 
+
+class AnomalyEndpointTest(unittest.TestCase):
+    H = datetime(2026, 12, 14, 23, 0, tzinfo=UTC)
+    ROW = {"site": "Site A", "unknown_now": 21, "unknown_usual": 9, "usual_low": 8, "usual_high": 11,
+           "baseline_weeks": 8, "score": 3.236, "anomaly": "high", "data_ok": True}
+
+    def test_hour_waits_for_late_posts(self):
+        self.assertEqual(core.anomaly_hour(datetime(2026, 12, 15, 0, 3, tzinfo=UTC)), datetime(2026, 12, 14, 22, 0, tzinfo=UTC))
+        self.assertEqual(core.anomaly_hour(datetime(2026, 12, 15, 0, 6, tzinfo=UTC)), self.H)
+
+    def test_reply_counts_only_and_missing_site(self):
+        r = core.anomaly_reply([self.ROW], ["Site A", "Site B"], self.H)
+        self.assertFalse(r["ok"])                      # Site B sent nothing
+        self.assertEqual(r["sites"]["Site A"]["score"], 3.24)
+        self.assertFalse(r["sites"]["Site B"]["dataOk"])
+        self.assertNotIn("mac", json.dumps(r).lower())
+
+    def test_prtg_format(self):
+        r = core.anomaly_reply([self.ROW], ["Site A"], self.H)
+        p = core.prtg_anomaly(r, "Site A")["prtg"]
+        ch = {c["channel"]: c["value"] for c in p["result"]}
+        self.assertEqual(ch["Anomaly"], 1)
+        self.assertEqual(ch["Unknown devices"], 21)
+        self.assertEqual(core.prtg_anomaly(r, "Nope")["prtg"]["error"], 1)
+        quiet = dict(self.ROW, unknown_now=9, score=0.0, anomaly=None)
+        self.assertEqual({c["channel"]: c["value"] for c in core.prtg_anomaly(core.anomaly_reply([quiet], ["Site A"], self.H), "Site A")["prtg"]["result"]}["Anomaly"], 0)
+        down = dict(self.ROW, data_ok=False)
+        self.assertEqual(core.prtg_anomaly(core.anomaly_reply([down], ["Site A"], self.H), "Site A")["prtg"]["error"], 1)
+
 if __name__ == "__main__":
     unittest.main()

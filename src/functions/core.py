@@ -232,6 +232,59 @@ def heartbeat(newest: dict, sites: list, now: datetime, max_age: timedelta) -> d
             "ageMinutes": ages}
 
 
+
+# ---------- anomaly endpoint (item 13b) ----------
+
+def anomaly_hour(now: datetime, settle_minutes: int = 5) -> datetime:
+    """Start of the latest complete clock hour, once its late posts have had settle_minutes to
+    arrive (Meraki posts are 1-2 min behind). 18:03 -> 16:00, 18:06 -> 17:00 (UTC)."""
+    t = (now - timedelta(minutes=settle_minutes)).replace(minute=0, second=0, microsecond=0)
+    return t - timedelta(hours=1)
+
+
+def anomaly_reply(rows: list, sites: list, hour: datetime) -> dict:
+    """rows = v_unknown_anomaly rows (dicts) for one hour. Counts and scores only, no MACs.
+    A configured site with no row, or with data_ok False, has dataOk False and makes ok False."""
+    by_site = {r["site"]: r for r in rows}
+    out = {}
+    for site in sorted(set(sites) | set(by_site)):
+        r = by_site.get(site) or {}
+        score = r.get("score")
+        out[site] = {
+            "unknownNow": r.get("unknown_now"),
+            "unknownUsual": r.get("unknown_usual"),
+            "usualLow": r.get("usual_low"),
+            "usualHigh": r.get("usual_high"),
+            "score": None if score is None else round(float(score), 2),
+            "anomaly": r.get("anomaly"),
+            "baselineWeeks": r.get("baseline_weeks"),
+            "dataOk": bool(r.get("data_ok")),
+        }
+    return {"ok": bool(out) and all(v["dataOk"] for v in out.values()),
+            "hourStart": hour.isoformat(), "sites": out}
+
+
+def prtg_anomaly(reply: dict, site: str | None) -> dict:
+    """One site of anomaly_reply in PRTG "HTTP Data Advanced" format. The Anomaly channel goes to
+    Warning on 1 (more unknown devices than usual) or -1 (fewer); a site that sent no data is an error."""
+    entry = (reply.get("sites") or {}).get(site or "")
+    if entry is None:
+        return {"prtg": {"error": 1, "text": f"unknown site {site!r}; use one of: {', '.join(reply.get('sites') or {})}"}}
+    if not entry["dataOk"]:
+        return {"prtg": {"error": 1, "text": f"{site}: no sightings in the hour starting {reply.get('hourStart')}"}}
+    flag = {"high": 1, "low": -1}.get(entry["anomaly"], 0)
+    score = entry["score"]
+    text = (f"{site} {reply.get('hourStart')}: {entry['unknownNow']} unknown, usual {entry['unknownUsual']}"
+            + (f" (range {entry['usualLow']}-{entry['usualHigh']})" if entry["usualLow"] is not None else "")
+            + ("" if score is not None else ", no score yet (under 3 baseline weeks)"))
+    return {"prtg": {"text": text, "result": [
+        {"channel": "Unknown devices", "value": entry["unknownNow"] or 0, "unit": "Count"},
+        {"channel": "Usual for this hour", "value": entry["unknownUsual"] or 0, "unit": "Count"},
+        {"channel": "Anomaly score", "value": score or 0, "float": 1, "decimalmode": 2},
+        {"channel": "Anomaly", "value": flag, "limitmode": 1, "limitmaxwarning": 0.5, "limitminwarning": -0.5,
+         "limitwarningmsg": "unknown-device count far from usual for this hour"},
+    ]}}
+
 # ---------- webhook signing ----------
 
 def sign(secret: str, body: bytes, timestamp: str) -> str:

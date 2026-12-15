@@ -36,6 +36,9 @@ echo "== Secrets"
 if ! gcloud secrets describe osl-mac-salt >/dev/null 2>&1; then
   openssl rand -hex 32 | tr -d '\n' | gcloud secrets create osl-mac-salt --data-file=- --replication-policy=automatic
 fi
+if ! gcloud secrets describe osl-anomaly-key >/dev/null 2>&1; then   # key PRTG sends to osl-anomaly
+  openssl rand -hex 24 | tr -d '\n' | gcloud secrets create osl-anomaly-key --data-file=- --replication-policy=automatic
+fi
 if ! gcloud secrets describe osl-webhook-secret >/dev/null 2>&1; then
   openssl rand -hex 32 | tr -d '\n' | gcloud secrets create osl-webhook-secret --data-file=- --replication-policy=automatic
   echo "   created osl-webhook-secret (read it with: gcloud secrets versions access latest --secret=osl-webhook-secret)"
@@ -82,6 +85,12 @@ gcloud functions deploy osl-daily-rollup "${COMMON[@]}" \
 # Monitoring endpoint, public GET (ages only). --max-instances=1 caps BigQuery use.
 gcloud functions deploy osl-heartbeat "${COMMON[@]}" \
   --entry-point=heartbeat --trigger-http --allow-unauthenticated --max-instances=1
+
+# Anomaly numbers for PRTG (item 13b): GET with header X-OSL-Key = secret osl-anomaly-key.
+# Counts only; recomputed once per completed hour. --max-instances=1 keeps one cache.
+gcloud functions deploy osl-anomaly "${COMMON[@]}" \
+  --entry-point=anomaly --trigger-http --allow-unauthenticated --max-instances=1 \
+  --set-secrets=ANOMALY_KEY=osl-anomaly-key:latest
 
 if [ -z "$WEBHOOK_URL" ]; then
   gcloud functions deploy osl-alert-sink "${COMMON[@]}" \
