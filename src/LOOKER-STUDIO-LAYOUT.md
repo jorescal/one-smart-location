@@ -205,3 +205,20 @@ Add the site's AP MACs to `SITES` and redeploy. Then duplicate a page and change
 | Today's data missing | Data freshness still 12 h (Step 1b), or date range ends yesterday |
 | Loyalty all "first_time" | Normal for the first days; repeat classes need visits on more than one day. Loyalty updates hourly (at :10) from `visitor_days` |
 | Empty hourly chart | Date range dimension not set to `local_date` on that chart |
+
+## As built (2026-12-14)
+
+The report **One Smart · Location Analytics** follows this guide, with these differences:
+
+| Guide | As built | Why |
+|---|---|---|
+| Step 3: three page-level filters per page | One **Drop-down list** control per page on `site` (default `ONC HQ` / `Quinta JoTe`), next to the date range control | A page filter is tied to one data source; with three data sources on the page Looker Studio shows it struck through and filters nothing. A control filters every chart whose data source has a field with the same ID (`site` in all three views), so one control covers the whole page. Viewers can also switch site from it |
+| Step 1b: freshness every 15 minutes | **Every hour** on all three sources | Since item 2 each read also evaluates the device profile; hourly keeps viewing well inside the free tier, and loyalty only changes hourly anyway |
+| Step 1c: four calculated dwell fields | The four `dwell_*` fields **renamed** in `v_daily` (Dwell 5–20 min, Dwell 20–60 min, Dwell 1–6 h, Dwell 6 h+) | Same legend, fewer fields |
+| Step 1d: `local_hour` as Number | Left as Looker's **Hour** type | Sorts 0–23 and labels as 12AM…11PM |
+| Step 2f: loyalty colours | Set with **Resource → Manage dimension value colours** (daily dark teal, weekly teal, monthly_plus light teal, first_time grey) | They then hold on every chart and page |
+| — | Date range control default: **last 7 days (excluding today)** | |
+| — | Engagement and loyalty bars: **Number of bars 400**, "Others" off; hourly: 24 bars | Otherwise Looker shows 10 bars plus "Others" |
+
+The Proximity chart is a *Stacked combo chart*: passersby grey `#9AA5B1` and visitors teal `#17715B` as stacked bars,
+Capture rate an orange `#E07A2E` line on the right axis.

@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-14 [section] Item 3: Looker Studio report "One Smart · Location Analytics" built (pages ONC HQ and Quinta JoTe). `src/LOOKER-STUDIO-LAYOUT.md` gains an "As built" section (site drop-down control instead of page filters, hourly freshness, renamed dwell fields); `src/PROJECT-STATUS.md` item 3 marked done.
 - 2026-12-14 [section] `osl-anomaly` deployed (secret `osl-anomaly-key` created) and tested: no key → 403, keyed reply OK for both sites. `src/PROJECT-STATUS.md` item 13b updated. Hub interface change: new D24, PRTG sensors to add.
 - 2026-12-14 [section] New `src/deploy/deploy_anomaly.sh`: deploys only `osl-anomaly` with `osl-heartbeat`'s settings (one short Cloud Shell command).
 - 2026-12-14 [section] Item 13b endpoint: new function `anomaly` (`osl-anomaly`) in `src/functions/main.py` with helpers `anomaly_hour`, `anomaly_reply`, `prtg_anomaly` in `src/functions/core.py` (3 new tests). GET with header `X-OSL-Key` (secret `osl-anomaly-key`); per-site unknown now, usual, score, anomaly and numeric `flag` (1/0/−1, for PRTG REST Custom v2) for the latest complete hour, plain JSON or PRTG "HTTP Data Advanced" format; recomputed once per completed hour. `src/deploy/deploy.sh` creates the secret and deploys it.
