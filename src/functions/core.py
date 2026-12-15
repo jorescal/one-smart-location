@@ -257,6 +257,7 @@ def anomaly_reply(rows: list, sites: list, hour: datetime) -> dict:
             "usualHigh": r.get("usual_high"),
             "score": None if score is None else round(float(score), 2),
             "anomaly": r.get("anomaly"),
+            "flag": {"high": 1, "low": -1}.get(r.get("anomaly"), 0),   # numeric, for PRTG REST Custom v2
             "baselineWeeks": r.get("baseline_weeks"),
             "dataOk": bool(r.get("data_ok")),
         }
@@ -272,7 +273,7 @@ def prtg_anomaly(reply: dict, site: str | None) -> dict:
         return {"prtg": {"error": 1, "text": f"unknown site {site!r}; use one of: {', '.join(reply.get('sites') or {})}"}}
     if not entry["dataOk"]:
         return {"prtg": {"error": 1, "text": f"{site}: no sightings in the hour starting {reply.get('hourStart')}"}}
-    flag = {"high": 1, "low": -1}.get(entry["anomaly"], 0)
+    flag = entry["flag"]
     score = entry["score"]
     text = (f"{site} {reply.get('hourStart')}: {entry['unknownNow']} unknown, usual {entry['unknownUsual']}"
             + (f" (range {entry['usualLow']}-{entry['usualHigh']})" if entry["usualLow"] is not None else "")

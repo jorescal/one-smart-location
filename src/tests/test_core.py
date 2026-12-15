@@ -213,6 +213,8 @@ class AnomalyEndpointTest(unittest.TestCase):
         r = core.anomaly_reply([self.ROW], ["Site A", "Site B"], self.H)
         self.assertFalse(r["ok"])                      # Site B sent nothing
         self.assertEqual(r["sites"]["Site A"]["score"], 3.24)
+        self.assertEqual(r["sites"]["Site A"]["flag"], 1)
+        self.assertEqual(r["sites"]["Site B"]["flag"], 0)
         self.assertFalse(r["sites"]["Site B"]["dataOk"])
         self.assertNotIn("mac", json.dumps(r).lower())
 
