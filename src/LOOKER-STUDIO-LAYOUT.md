@@ -216,6 +216,8 @@ The report **One Smart · Location Analytics** follows this guide, with these di
 | Step 1b: freshness every 15 minutes | **Every hour** on all three sources | Since item 2 each read also evaluates the device profile; hourly keeps viewing well inside the free tier, and loyalty only changes hourly anyway |
 | Step 1c: four calculated dwell fields | The four `dwell_*` fields **renamed** in `v_daily` (Dwell 5–20 min, Dwell 20–60 min, Dwell 1–6 h, Dwell 6 h+) | Same legend, fewer fields |
 | Step 1d: `local_hour` as Number | Left as Looker's **Hour** type | Sorts 0–23 and labels as 12AM…11PM |
+| Field names | Renamed in each data source: `visitors`→Visitors, `passersby`→Passersby, `devices_seen`→Devices seen, `median_dwell_minutes`→Median dwell (min), `avg_dwell_minutes`→Avg dwell (min), `local_date`→Date, `local_hour`→Hour, `site`→Site, `loyalty`→Loyalty | Scorecards and legends show readable labels; field IDs stay the same, so the shared `site` filter still works |
+| Canvas size | Custom 1200 × 1460 px (report-wide) | No empty space below the footnote |
 | Step 2f: loyalty colours | Set with **Resource → Manage dimension value colours** (daily dark teal, weekly teal, monthly_plus light teal, first_time grey) | They then hold on every chart and page |
 | — | Date range control default: **last 7 days (excluding today)** | |
 | — | Engagement and loyalty bars: **Number of bars 400**, "Others" off; hourly: 24 bars | Otherwise Looker shows 10 bars plus "Others" |
