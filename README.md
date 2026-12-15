@@ -13,9 +13,10 @@ the GCP free tiers.
 ## Status
 
 Phase 1 has been live and verified since 2026-10-08 for two sites (ONC HQ and Quinta JoTe).
-As of 2026-12-11: the lab's PRTG polls the public `osl-heartbeat` endpoint; the receiver runs with 1 vCPU and
-per-POST timing logs while a fix for slow Meraki POST responses is chosen (open item 10). Still to do: the
-Looker Studio report and phase 2 (alerts to a phone channel).
+As of 2026-12-14: device classification (`v_device_profile`) excludes each site's own always-on equipment from every
+metric; an hourly anomaly baseline (`v_unknown_anomaly`) is served by the keyed `osl-anomaly` function for PRTG; the
+Looker Studio report (one page per site) is built and kept private; the slow-POST item (L3) is closed. Still to do:
+phase 2 (alerts to a phone channel) and the Splunk feed.
 See [`src/PROJECT-STATUS.md`](src/PROJECT-STATUS.md), which is the source of truth.
 
 ## Layout
