@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-15 [hub] `README.md`: public demo dashboard link, architecture diagram and highlights at the top (portfolio presentation, same style as radiation-sensor); status mentions the public demo copy. Docs only.
 - 2026-12-15 [section] `README.md` status brought up to date (13a, item 2, 13b, Looker report, L3 closed). Nothing deployed.
 - 2026-12-14 [section] Item 3 polish: Looker Studio field labels renamed in all three data sources and canvas height trimmed to 1460 px. `src/LOOKER-STUDIO-LAYOUT.md` "As built" table and `src/PROJECT-STATUS.md` item 3 updated. Nothing deployed.
 - 2026-12-14 [section] Item 3: Looker Studio report "One Smart · Location Analytics" built (pages ONC HQ and Quinta JoTe). `src/LOOKER-STUDIO-LAYOUT.md` gains an "As built" section (site drop-down control instead of page filters, hourly freshness, renamed dwell fields); `src/PROJECT-STATUS.md` item 3 marked done.
