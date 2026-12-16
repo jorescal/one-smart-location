@@ -15,20 +15,20 @@ One Smart, a startup co-founded by the author (2018–2022).
 Cisco Meraki access points (2 sites)
    │ Scanning API push (v2 and v3), shared secret
    ▼
-meraki_to_pubsub (Cloud Run / Cloud Functions gen2) ── validates and strips the secret, logs counts only
+meraki_to_pubsub (Cloud Run) ── validates and strips the secret
    ▼
 Pub/Sub scanning-api-post
    ▼
 osl-process-observations ── every device MAC hashed (HMAC-SHA256) before storage
-   ├──▶ watchlisted device ──▶ Firestore presence ──▶ presence-events ──▶ signed webhook ──▶ alerts
+   ├──▶ watchlisted device ──▶ Firestore presence ──▶ signed webhook alerts
    └──▶ every sighting ──▶ BigQuery location.sightings (400 days)
                                │
                                ▼
                BigQuery views: sessions, daily, hourly, loyalty,
                device classes (own equipment excluded), hourly anomaly baseline
-                  ├──▶ Looker Studio report (private) + public demo copy (sites anonymized)
+                  ├──▶ Looker Studio report + public demo (anonymized sites)
                   └──▶ osl-anomaly (keyed endpoint) ──▶ PRTG sensors
-Cloud Scheduler: minute sweep ("no longer detected"), hourly unknown-device summary, hourly roll-up
+Cloud Scheduler: minute sweep ("no longer detected"), hourly summaries
 PRTG also polls osl-heartbeat (pipeline health)
 ```
 
