@@ -3,6 +3,7 @@
 Format: `YYYY-MM-DD [origin] summary`. Origin is `hub` (edited inside ONC HQ Lab),
 `section` (edited in this repo or its Claude Project) or `import`.
 
+- 2026-12-31 [hub] `claude/project-instructions.md`: shared lab changes go through `ops` (the project writes an OPS REQUEST). Added to the Claude Project the same day.
 - 2026-12-29 [hub] Public copy generalized: real site, access point and firewall names replaced by Site A / Site B, AP 1–3, Site A/B firewall, Building 1/2 (the public demo already used Site A/B); MAC tokens renamed `{{MAC_AP_1..3}}`, `{{MAC_FW_SITE_A/B}}`; example watchlist label is now "Phone 1". `tools/device_profile.py --site` default can be set with `OSL_SITE`; `LOOKER-STUDIO-LAYOUT.md` notes that site names are placeholders. Tests pass (23). No deployed behaviour changed: real site names come from `SITES` at deploy time.
 - 2026-12-28 [hub] `claude/project-instructions.md`: new session-start rule, read the latest `main` first (sync the GitHub source before relying on any file). Paste into the Claude Project's instructions.
 - 2026-12-28 [hub] `src/PROJECT-STATUS.md` status line brought up to date: Looker Studio report built (2026-12-14) with the public demo copy (2026-12-15); next step is the two PRTG anomaly sensors (D24), not the report. Docs only.
